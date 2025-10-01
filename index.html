@@ -1,0 +1,658 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <title>Juego de Natación Realista</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: #e0f7fa;
+      margin: 0;
+      padding: 0;
+      text-align: center;
+    }
+
+    h1 {
+      margin-top: 20px;
+      color: #004d66;
+      text-shadow: 1px 1px 2px #aaa;
+    }
+
+    /* Arena completa con gradas y piscina */
+    .arena {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+    }
+
+    /* Gradas */
+    .stands {
+      display: flex;
+      justify-content: center;
+      align-items: flex-end;
+      height: 60px;
+      width: 820px;
+      background: repeating-linear-gradient(
+        to top,
+        #888,
+        #888 10px,
+        #aaa 10px,
+        #aaa 20px
+      );
+      border-bottom: 4px solid #444;
+      position: relative;
+      overflow: hidden;
+    }
+    .stands.bottom {
+      border-top: 4px solid #444;
+      border-bottom: none;
+    }
+
+    /* Público (personas como puntos) */
+    .person {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      position: absolute;
+    }
+
+    /* Colores variados */
+    .red { background: #e74c3c; }
+    .blue { background: #3498db; }
+    .yellow { background: #f1c40f; }
+    .green { background: #2ecc71; }
+    .purple { background: #9b59b6; }
+    .black { background: #2c3e50; }
+
+    /* Banderines */
+    .flags {
+      position: relative;
+      height: 40px;
+      width: 800px;
+      background: transparent;
+    }
+    .flags::before {
+      content: "";
+      position: absolute;
+      top: 18px;
+      left: 0;
+      width: 100%;
+      height: 2px;
+      background: #222;
+    }
+    .flag {
+      position: absolute;
+      top: 20px;
+      width: 0;
+      height: 0;
+      border-left: 10px solid transparent;
+      border-right: 10px solid transparent;
+      border-top: 15px solid red;
+    }
+    .flag:nth-child(1) { left: 10%; }
+    .flag:nth-child(2) { left: 30%; }
+    .flag:nth-child(3) { left: 50%; }
+    .flag:nth-child(4) { left: 70%; }
+    .flag:nth-child(5) { left: 90%; }
+
+    #game {
+      position: relative;
+      width: 800px;
+      height: 220px;
+      margin: 0 auto;
+      border: 4px solid #004d66;
+      overflow: hidden;
+      border-radius: 12px;
+
+      /* Fondo piscina */
+      background: linear-gradient(to bottom, #4fc3f7 0%, #0288d1 100%);
+      background-size: cover;
+    }
+
+    /* Cronómetro estilo marcador */
+    #timer {
+      font-family: 'Courier New', monospace;
+      font-size: 32px;
+      color: #ff3333;
+      background: #111;
+      display: inline-block;
+      padding: 8px 20px;
+      border-radius: 8px;
+      margin: 10px auto;
+      border: 3px solid #444;
+      box-shadow: inset 0 0 10px #ff0000;
+    }
+
+    /* Carriles */
+    .lane {
+      position: absolute;
+      left: 0;
+      width: 100%;
+      height: 50%;
+      border-top: 4px dashed #4678aa;
+    }
+    .lane:nth-child(1) { top: 0px; }
+    .lane:nth-child(2) { top: 54px; }
+    .lane:nth-child(3) { top: 108px; border-top: 4px dashed #ffffff; }
+    .lane:nth-child(4) { top: 162px; }
+    .lane:nth-child(5) { top: 216px; }
+
+    .swimmer {
+        position: absolute;
+        display: flex;
+        align-items: center;
+        width: 60px;
+        height: 30px;
+        top: 40px;
+        transition: transform 0.1s;
+    }
+    /* Cabeza */
+    .head {
+      width: 15px;
+      height: 15px;
+      background: gold;
+      border-radius: 50%;
+      position: relative;
+      margin-left: -2px;
+      z-index: 2;
+    }
+
+    /* Brazos */
+    .arm {
+      width: 20px;
+      height: 5px;
+      background: #ebc9ab;
+      position: absolute;
+      transform-origin: left center;
+      animation: kick 1s infinite alternate;
+      animation-play-state: paused; /* paused por defecto */
+    }
+
+    .arm.left{
+        top: 8px;
+        left: 70%;
+    }
+
+    .arm.right {
+        top: 17px;
+        left: 70%;
+        animation-delay: 1s;
+    }
+
+    /* Cuerpo */
+    .body {
+      width: 25px;
+      height: 10px;
+      background: #ebc9ab;
+      z-index: 1;
+    }
+
+    .pants {
+      width: 5px;
+      height: 10px;
+      background: gold;
+      z-index: 1;
+    }
+
+    /* Piernas */
+    .legs {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .leg {
+      width: 15px;
+      height: 5px;
+      background: #ebc9ab;
+      animation: kick 0.5s infinite alternate;
+      animation-play-state: paused; /* paused por defecto */
+    }
+
+    .leg.right {
+      animation-delay: 0.5s;
+    }
+
+    @keyframes kick {
+      0% { background: #ebc9ab; transform: rotate(0deg); }
+      100% { background: #5283a6; transform: rotate(20deg); }
+    }
+    .swimmer.active {
+      transform: rotate(-5deg) scale(1.05);
+    }
+    #cpu {
+      top: 150px;
+    }
+    #cpu .head,#cpu .pants {
+      background: #e74c3c;
+    }
+
+    #finish-line {
+      position: absolute;
+      right: 0;
+      top: 0;
+      width: 12px;
+      height: 100%;
+      background: repeating-linear-gradient(
+        to bottom,
+        white 0,
+        white 10px,
+        black 10px,
+        black 20px
+      );
+    }
+
+    #controls {
+      margin: 20px 0;
+    }
+    select, button {
+      padding: 8px;
+      margin: 5px;
+      font-size: 16px;
+      border-radius: 6px;
+      border: 1px solid #004d66;
+    }
+    button {
+      background: #0288d1;
+      color: white;
+      font-weight: bold;
+      cursor: pointer;
+    }
+    button:hover { background: #0277bd; }
+
+    #message {
+      font-size: 22px;
+      margin-top: 20px;
+      color: #004d66;
+      font-weight: bold;
+    }
+
+    /* Barras de energía */
+    .energy-bar-container {
+      width: 300px;
+      height: 22px;
+      background: #ddd;
+      border: 2px solid #333;
+      margin: 10px auto;
+      position: relative;
+      border-radius: 10px;
+      overflow: hidden;
+    }
+    .energy-bar {
+      height: 100%;
+      width: 100%;
+      border-radius: 10px;
+      transition: width 0.3s, background 0.3s;
+    }
+    #player-energy-label, #cpu-energy-label {
+      font-weight: bold;
+      color: #004d66;
+    }
+
+    /* Burbujas */
+    .bubble {
+      position: absolute;
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.7);
+      filter: blur(1px);
+      animation: rise 0.8s forwards;
+    }
+
+    .person {
+      animation: public 0.1s infinite;
+      animation-play-state: paused;
+    }
+    @keyframes rise {
+      0% { opacity: 1; transform: scale(1) translateY(0); }
+      100% { opacity: 0; transform: scale(0.5) translateY(-30px); }
+    }
+    @keyframes public {
+      0% { transform: translateY(0); }
+      50% { transform: translateY(-3px); }
+      100% { transform: translateY(0px); }
+    }
+  </style>
+</head>
+<body>
+  <h1>🏊 Juego de Natación Realista: Tú vs CPU</h1>
+
+  <div id="controls">
+    <label>Tu estilo:
+      <select id="playerStyle">
+        <option value="crawl">Crawl</option>
+        <option value="pecho">Pecho</option>
+        <option value="mariposa">Mariposa</option>
+      </select>
+    </label>
+    <label>Estilo CPU:
+      <select id="cpuStyle">
+        <option value="crawl">Crawl</option>
+        <option value="pecho">Pecho</option>
+        <option value="mariposa">Mariposa</option>
+      </select>
+    </label>
+    <label>Dificultad CPU:
+      <select id="difficulty">
+        <option value="facil">Fácil</option>
+        <option value="media">Media</option>
+        <option value="dificil">Difícil</option>
+      </select>
+    </label>
+    <button id="startBtn" onclick="toggleGame()">Iniciar Competencia</button>
+  </div>
+
+  <div id="timer">00:00</div>
+
+  <div id="player-energy-label">Energía Jugador</div>
+  <div class="energy-bar-container">
+    <div id="player-energy" class="energy-bar"></div>
+  </div>
+
+  <div id="cpu-energy-label">Energía CPU</div>
+  <div class="energy-bar-container">
+    <div id="cpu-energy" class="energy-bar"></div>
+  </div>
+
+  <div class="arena">
+    <div class="stands top"></div>
+    <div class="flags">
+      <div class="flag"></div>
+      <div class="flag"></div>
+      <div class="flag"></div>
+      <div class="flag"></div>
+      <div class="flag"></div>
+    </div>
+
+    <div id="game">
+      <div class="lane"></div>
+      <div class="lane"></div>
+      <div class="lane"></div>
+      <div class="lane"></div>
+      <div class="lane"></div>
+      <div id="player" class="swimmer">
+        <div class="legs">
+          <div class="leg left"></div>
+          <div class="leg right"></div>
+        </div>
+        <div class="arm left"></div>
+        <div class="arm right"></div>
+        <div class="pants"></div>
+        <div class="body"></div>
+        <div class="head"></div>
+      </div>
+      <div id="cpu" class="swimmer">
+        <div class="legs">
+          <div class="leg left"></div>
+          <div class="leg right"></div>
+        </div>
+        <div class="arm left"></div>
+        <div class="arm right"></div>
+        <div class="pants"></div>
+        <div class="body"></div>
+        <div class="head"></div>
+      </div>
+      <div id="finish-line"></div>
+    </div>
+
+    <div class="stands bottom"></div>
+  </div>
+
+  <div id="message"></div>
+
+<script>
+  /* === LÓGICA DEL JUEGO === */
+  const player = document.getElementById("player");
+  const cpu = document.getElementById("cpu");
+  const message = document.getElementById("message");
+  const playerEnergyBar = document.getElementById("player-energy");
+  const cpuEnergyBar = document.getElementById("cpu-energy");
+  const finishLine = 740;
+  const game = document.getElementById("game");
+  const timerDisplay = document.getElementById("timer");
+  const startBtn = document.getElementById("startBtn");
+  const selects = document.querySelectorAll("#controls select");
+
+  let playerX = 0, cpuX = 0;
+  let playerEnergy = 100, cpuEnergy = 100;
+  let playerVelocity = 0, cpuVelocity = 0;
+  let gameRunning = false;
+  let cpuInterval, recoveryInterval, movementInterval, timerInterval;
+  let startTime = 0;
+  let spacePressed = false; // 🔹 anti-spam
+
+  // 🔹 Cada estilo con impulso, coste y fricción
+  const styles = {
+    crawl:    { impulse: 8, cost: 10, friction: 0.8 },
+    pecho:    { impulse: 6, cost: 8, friction: 0.8 },
+    mariposa: { impulse: 15, cost: 15, friction: 0.85 }
+  };
+
+  const difficulties = {
+    facil:   { costFactor: 1.2, recovery: { low: 0.5, high: 1.0 }, decision: 0.5 },
+    media:   { costFactor: 1.0, recovery: { low: 1.0, high: 1.5 }, decision: 0.6 },
+    dificil: { costFactor: 0.7, recovery: { low: 1.5, high: 2.0 }, decision: 0.9 }
+  };
+
+  // 🔹 Variables de recuperación del jugador (fáciles de ajustar aquí)
+  const playerRecoveryRates = {
+    low: 1,   // cuando energía < 20
+    high: 2   // cuando energía >= 20
+  };
+
+  function updateEnergyBars() {
+    playerEnergyBar.style.width = playerEnergy + "%";
+    cpuEnergyBar.style.width = cpuEnergy + "%";
+    playerEnergyBar.style.background = playerEnergy < 20 ? "#cc0000" : "#00cc66";
+    cpuEnergyBar.style.background = cpuEnergy < 20 ? "#cc0000" : "#00cc66";
+  }
+
+  function splash(x, y) {
+    const bubble = document.createElement("div");
+    bubble.classList.add("bubble");
+    bubble.style.left = x + "px";
+    bubble.style.top = y + "px";
+    game.appendChild(bubble);
+    setTimeout(() => bubble.remove(), 800);
+  }
+
+  function setSwimmingAnimation(state) {
+    [player, cpu].forEach(sw => {
+      sw.querySelectorAll('.arm, .leg').forEach(part => {
+        part.style.animationPlayState = state;
+      });
+    });
+  }
+
+  function startGame() {
+    playerX = cpuX = 0;
+    playerEnergy = cpuEnergy = 100;
+    playerVelocity = cpuVelocity = 0;
+    player.style.left = cpu.style.left = "0px";
+    message.textContent = "";
+    gameRunning = true;
+    updateEnergyBars();
+    timerDisplay.textContent = "00:00";
+    selects.forEach(s => s.disabled = true);
+    startBtn.textContent = "Detener Competencia";
+    document.querySelectorAll('.person').forEach(p => p.style.animationPlayState = 'paused');
+
+    setSwimmingAnimation('running');
+
+    const playerStyle = document.getElementById("playerStyle").value;
+    const cpuStyle = document.getElementById("cpuStyle").value;
+    const difficulty = document.getElementById("difficulty").value;
+    const cpuConfig = difficulties[difficulty];
+
+    clearInterval(cpuInterval);
+    clearInterval(recoveryInterval);
+    clearInterval(movementInterval);
+    clearInterval(timerInterval);
+
+    startTime = Date.now();
+    timerInterval = setInterval(updateTimer, 10);
+
+    cpuInterval = setInterval(() => {
+      if (!gameRunning) return;
+      const cost = styles[cpuStyle].cost * cpuConfig.costFactor;
+      const willSwim = Math.random() < cpuConfig.decision;
+
+      if (willSwim && cpuEnergy >= cost && cpuVelocity < 10) {
+        cpuEnergy -= cost;
+        cpuVelocity += styles[cpuStyle].impulse;
+        splash(cpuX, 150);
+        cpu.classList.add("active");
+        setTimeout(() => cpu.classList.remove("active"), 150);
+      }
+
+      updateEnergyBars();
+      checkWinner();
+    }, 500);
+
+    recoveryInterval = setInterval(() => {
+      if (!gameRunning) return;
+
+      // 🔹 recuperación del jugador desde variables globales
+      if (playerEnergy < 100) {
+        playerEnergy += playerEnergy < 20 ? playerRecoveryRates.low : playerRecoveryRates.high;
+        if (playerEnergy > 100) playerEnergy = 100;
+      }
+
+      // 🔹 recuperación CPU según dificultad
+      if (cpuEnergy < 100) {
+        cpuEnergy += cpuEnergy < 20 ? cpuConfig.recovery.low : cpuConfig.recovery.high;
+        if (cpuEnergy > 100) cpuEnergy = 100;
+      }
+
+      updateEnergyBars();
+    }, 200);
+
+    movementInterval = setInterval(() => {
+      if (!gameRunning) return;
+
+      playerVelocity *= styles[playerStyle].friction;
+      cpuVelocity    *= styles[cpuStyle].friction;
+
+      playerX += playerVelocity;
+      cpuX += cpuVelocity;
+
+      player.style.left = playerX + "px";
+      cpu.style.left = cpuX + "px";
+
+      checkWinner();
+    }, 40);
+
+    document.onkeydown = (e) => {
+      if (e.code === "Space" && !spacePressed && gameRunning) {
+        spacePressed = true;
+        const cost = styles[playerStyle].cost;
+        if (playerEnergy >= cost && playerVelocity < 10) {
+          playerEnergy -= cost;
+          playerVelocity += styles[playerStyle].impulse;
+          splash(playerX, 70);
+          player.classList.add("active");
+          setTimeout(() => player.classList.remove("active"), 150);
+        }
+        updateEnergyBars();
+        checkWinner();
+      }
+    };
+
+    document.onkeyup = (e) => {
+      if (e.code === "Space") {
+        spacePressed = false;
+      }
+    };
+  }
+
+  function stopGame() {
+    gameRunning = false;
+    clearInterval(cpuInterval);
+    clearInterval(recoveryInterval);
+    clearInterval(movementInterval);
+    clearInterval(timerInterval);
+
+    setSwimmingAnimation('paused');
+    selects.forEach(s => s.disabled = false);
+    startBtn.textContent = "Iniciar Competencia";
+    message.textContent = "";
+    timerDisplay.textContent = "00:00";
+    spacePressed = false;
+  }
+
+  function toggleGame() {
+    if (gameRunning) {
+      stopGame();
+    } else {
+      startGame();
+    }
+  }
+
+  function updateTimer() {
+    const elapsed = Date.now() - startTime;
+    const seconds = Math.floor(elapsed / 1000);
+    const millis = String(elapsed % 1000).padStart(3, "0").slice(0, 2);
+    timerDisplay.textContent = `${String(seconds).padStart(2,"0")}:${String(millis).padStart(2,"0")}`;
+  }
+
+  function checkWinner() {
+    if (playerX >= finishLine || cpuX >= finishLine) {
+      gameRunning = false;
+      clearInterval(cpuInterval);
+      clearInterval(recoveryInterval);
+      clearInterval(movementInterval);
+      clearInterval(timerInterval);
+
+      setSwimmingAnimation('paused');
+      selects.forEach(s => s.disabled = false);
+      startBtn.textContent = "Iniciar Competencia";
+
+      const finalTime = timerDisplay.textContent;
+
+      if (playerX >= finishLine && cpuX >= finishLine) {
+        message.textContent = `¡Empate! 🟰 Tiempo: ${finalTime}`;
+      } else if (playerX >= finishLine) {
+        message.textContent = `¡Ganaste! 🥇 Tiempo: ${finalTime}`;
+        document.querySelectorAll('.person.yellow').forEach(p => p.style.animationPlayState = 'running');
+      } else {
+        message.textContent = `La CPU ganó 😤 Tiempo: ${finalTime}`;
+        document.querySelectorAll('.person.red').forEach(p => p.style.animationPlayState = 'running');
+      }
+    }
+  }
+
+  /* === GENERAR PÚBLICO AUTOMÁTICO === */
+  function generateCrowd(container) {
+    const colors = ["red", "yellow"];
+    const columns = 40;
+    const rows = 4;
+    const spacingX = 20;
+    const spacingY = 15;
+    const offsetX = 20;
+    const offsetY = 3;
+
+    for (let row = 0; row < rows; row++) {
+      for (let col = 0; col < columns; col++) {
+        const person = document.createElement("div");
+        person.classList.add("person", colors[(row + col) % colors.length]);
+        person.style.left = offsetX + col * spacingX + "px";
+        person.style.top = offsetY + row * spacingY + "px";
+        container.appendChild(person);
+      }
+    }
+  }
+
+  const topStands = document.querySelector(".stands.top");
+  const bottomStands = document.querySelector(".stands.bottom");
+  generateCrowd(topStands);
+  generateCrowd(bottomStands);
+
+  setSwimmingAnimation('paused');
+</script>
+
+
+
+
+</body>
+</html>
